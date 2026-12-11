@@ -1,0 +1,226 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedEmail() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isAdmin() {
+      return isVerifiedEmail() && (
+        exists(/databases/$(database)/documents/admins/$(request.auth.uid)) ||
+        request.auth.token.email == 'amadhusarwani@gmail.com'
+      );
+    }
+
+    function isValidReportCategory(cat) {
+      return cat in [
+        'potholes',
+        'broken_streetlights',
+        'flooding',
+        'accidents',
+        'roadblocks',
+        'construction',
+        'other'
+      ];
+    }
+
+    function isValidSeverity(sev) {
+      return sev in ['positive', 'caution', 'hazard'];
+    }
+
+    function isValidVerificationStatus(st) {
+      return st in ['unverified', 'verified', 'resolved', 'expired'];
+    }
+
+    function isValidPublicReport(data) {
+      return data.keys().hasAll([
+          'id',
+          'regionId',
+          'category',
+          'subtype',
+          'severity',
+          'title',
+          'description',
+          'lat',
+          'lng',
+          'streetName',
+          'reportedBy',
+          'authorUid',
+          'verificationStatus',
+          'confirmations',
+          'resolved',
+          'createdAt',
+          'updatedAt',
+          'expiresAt',
+          'isPublic'
+        ]) &&
+        data.keys().hasOnly([
+          'id',
+          'regionId',
+          'category',
+          'subtype',
+          'severity',
+          'title',
+          'description',
+          'lat',
+          'lng',
+          'streetName',
+          'reportedBy',
+          'authorUid',
+          'verificationStatus',
+          'confirmations',
+          'resolved',
+          'resolvedAt',
+          'createdAt',
+          'updatedAt',
+          'expiresAt',
+          'isPublic'
+        ]) &&
+        isValidId(data.id) &&
+        data.regionId is string && data.regionId.size() >= 1 && data.regionId.size() <= 64 &&
+        data.category is string && data.category.size() <= 32 && isValidReportCategory(data.category) &&
+        data.subtype is string && data.subtype.size() >= 1 && data.subtype.size() <= 100 &&
+        data.severity is string && data.severity.size() <= 16 && isValidSeverity(data.severity) &&
+        data.title is string && data.title.size() >= 3 && data.title.size() <= 140 &&
+        data.description is string && data.description.size() >= 1 && data.description.size() <= 500 &&
+        (data.lat is float || data.lat is int) && data.lat >= -90 && data.lat <= 90 &&
+        (data.lng is float || data.lng is int) && data.lng >= -180 && data.lng <= 180 &&
+        data.streetName is string && data.streetName.size() >= 1 && data.streetName.size() <= 140 &&
+        data.reportedBy is string && data.reportedBy.size() >= 1 && data.reportedBy.size() <= 40 &&
+        isValidId(data.authorUid) &&
+        data.verificationStatus is string && data.verificationStatus.size() <= 16 && isValidVerificationStatus(data.verificationStatus) &&
+        data.confirmations is int && data.confirmations >= 1 && data.confirmations <= 100000 &&
+        data.resolved is bool &&
+        (!('resolvedAt' in data) || data.resolvedAt == null || data.resolvedAt is timestamp) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp &&
+        data.expiresAt is timestamp &&
+        data.isPublic is bool && data.isPublic == true;
+    }
+
+    function isValidConfirmation(data, reportId) {
+      return data.keys().hasAll(['userId', 'reportId', 'createdAt']) &&
+        data.keys().hasOnly(['userId', 'reportId', 'createdAt']) &&
+        isValidId(data.userId) &&
+        data.userId == request.auth.uid &&
+        isValidId(data.reportId) &&
+        data.reportId == reportId &&
+        data.createdAt == request.time;
+    }
+
+    // Connection health check endpoint
+    match /test/connection {
+      allow get: if true;
+      allow list, write: if false;
+    }
+
+    // Trusted Admin Registry
+    match /admins/{uid} {
+      allow get: if isSignedIn() && isValidId(uid) && request.auth.uid == uid;
+      allow list, write: if false;
+    }
+
+    // Persistent Public Reports (Privacy-sanitized, no personal contact details)
+    match /publicReports/{reportId} {
+      allow get: if isValidId(reportId) && existing().isPublic == true;
+      allow list: if existing().isPublic == true;
+
+      allow create: if isVerifiedEmail() &&
+        isValidId(reportId) &&
+        isValidPublicReport(incoming()) &&
+        incoming().id == reportId &&
+        incoming().authorUid == request.auth.uid &&
+        incoming().confirmations == 1 &&
+        incoming().verificationStatus == 'unverified' &&
+        incoming().resolved == false &&
+        (!('resolvedAt' in incoming()) || incoming().resolvedAt == null) &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time &&
+        incoming().expiresAt > request.time &&
+        existsAfter(/databases/$(database)/documents/publicReports/$(reportId)/confirmations/$(request.auth.uid));
+
+      allow update: if isVerifiedEmail() &&
+        isValidId(reportId) &&
+        isValidPublicReport(incoming()) &&
+        incoming().id == existing().id &&
+        incoming().authorUid == existing().authorUid &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        (
+          isAdmin() ||
+          (
+            // Action 1: Confirm & verify active non-expired report (atomic with user confirmation doc)
+            existing().resolved == false &&
+            existing().expiresAt > request.time &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['confirmations', 'verificationStatus', 'updatedAt']) &&
+            incoming().confirmations == existing().confirmations + 1 &&
+            incoming().verificationStatus == (incoming().confirmations >= 2 ? 'verified' : 'unverified') &&
+            !exists(/databases/$(database)/documents/publicReports/$(reportId)/confirmations/$(request.auth.uid)) &&
+            existsAfter(/databases/$(database)/documents/publicReports/$(reportId)/confirmations/$(request.auth.uid))
+          ) ||
+          (
+            // Action 2: Mark active hazard as resolved
+            existing().resolved == false &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['resolved', 'resolvedAt', 'verificationStatus', 'updatedAt']) &&
+            incoming().resolved == true &&
+            incoming().resolvedAt == request.time &&
+            incoming().verificationStatus == 'resolved'
+          ) ||
+          (
+            // Action 3: Reopen resolved hazard (author only; admins covered above)
+            existing().authorUid == request.auth.uid &&
+            existing().resolved == true &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['resolved', 'resolvedAt', 'verificationStatus', 'updatedAt']) &&
+            incoming().resolved == false &&
+            incoming().resolvedAt == null &&
+            incoming().verificationStatus == (incoming().confirmations >= 2 ? 'verified' : 'unverified')
+          )
+        );
+
+      allow delete: if isVerifiedEmail() &&
+        isValidId(reportId) &&
+        (existing().authorUid == request.auth.uid || isAdmin());
+
+      // Per-user confirmation subcollection (one confirmation per user per report)
+      match /confirmations/{userId} {
+        allow get: if isVerifiedEmail() &&
+          isValidId(reportId) &&
+          isValidId(userId) &&
+          (request.auth.uid == userId || isAdmin()) &&
+          exists(/databases/$(database)/documents/publicReports/$(reportId));
+
+        allow list: if isVerifiedEmail() && existing().userId == request.auth.uid;
+
+        allow create: if isVerifiedEmail() &&
+          isValidId(reportId) &&
+          isValidId(userId) &&
+          request.auth.uid == userId &&
+          isValidConfirmation(incoming(), reportId) &&
+          existsAfter(/databases/$(database)/documents/publicReports/$(reportId));
+
+        allow update, delete: if false;
+      }
+    }
+  }
+}

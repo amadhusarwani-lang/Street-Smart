@@ -1,0 +1,199 @@
+{
+  "entities": {
+    "PublicReport": {
+      "title": "PublicReport",
+      "description": "Community-contributed road hazard or street lighting report stored without personal contact details.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "maxLength": 128,
+          "description": "Unique report document identifier."
+        },
+        "regionId": {
+          "type": "string",
+          "maxLength": 64,
+          "description": "Region identifier or 'worldwide'."
+        },
+        "category": {
+          "type": "string",
+          "enum": [
+            "potholes",
+            "broken_streetlights",
+            "flooding",
+            "accidents",
+            "roadblocks",
+            "construction",
+            "other"
+          ],
+          "maxLength": 32,
+          "description": "Hazard category controlling automatic expiration TTL."
+        },
+        "subtype": {
+          "type": "string",
+          "maxLength": 100,
+          "description": "Specific condition label."
+        },
+        "severity": {
+          "type": "string",
+          "enum": ["positive", "caution", "hazard"],
+          "maxLength": 16,
+          "description": "Severity classification."
+        },
+        "title": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 140,
+          "description": "Sanitized summary headline (no personal contact info)."
+        },
+        "description": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 500,
+          "description": "Sanitized hazard description (no personal contact info)."
+        },
+        "lat": {
+          "type": "number",
+          "description": "Geographic latitude (-90 to 90)."
+        },
+        "lng": {
+          "type": "number",
+          "description": "Geographic longitude (-180 to 180)."
+        },
+        "streetName": {
+          "type": "string",
+          "maxLength": 140,
+          "description": "Nearest street or intersection name."
+        },
+        "reportedBy": {
+          "type": "string",
+          "maxLength": 40,
+          "description": "Privacy-safe anonymized contributor alias (never email or phone)."
+        },
+        "authorUid": {
+          "type": "string",
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "maxLength": 128,
+          "description": "Authenticated creator UID for ownership validation."
+        },
+        "verificationStatus": {
+          "type": "string",
+          "enum": ["unverified", "verified", "resolved", "expired"],
+          "maxLength": 16,
+          "description": "Current verification or lifecycle status."
+        },
+        "confirmations": {
+          "type": "integer",
+          "description": "Total unique user confirmations (>= 1)."
+        },
+        "resolved": {
+          "type": "boolean",
+          "description": "Whether the hazard has been marked resolved."
+        },
+        "resolvedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when marked resolved, or null."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server creation timestamp."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server last-updated timestamp."
+        },
+        "expiresAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Automatic expiration timestamp based on category TTL."
+        },
+        "isPublic": {
+          "type": "boolean",
+          "description": "Visibility flag enforced by list security rules."
+        }
+      },
+      "required": [
+        "id",
+        "regionId",
+        "category",
+        "subtype",
+        "severity",
+        "title",
+        "description",
+        "lat",
+        "lng",
+        "streetName",
+        "reportedBy",
+        "authorUid",
+        "verificationStatus",
+        "confirmations",
+        "resolved",
+        "createdAt",
+        "updatedAt",
+        "expiresAt",
+        "isPublic"
+      ]
+    },
+    "ReportConfirmation": {
+      "title": "ReportConfirmation",
+      "description": "Per-user confirmation record preventing duplicate verification votes on a single PublicReport.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "maxLength": 128,
+          "description": "UID of the confirming user."
+        },
+        "reportId": {
+          "type": "string",
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "maxLength": 128,
+          "description": "Parent report ID."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of confirmation."
+        }
+      },
+      "required": ["userId", "reportId", "createdAt"]
+    },
+    "AdminRecord": {
+      "title": "AdminRecord",
+      "description": "Explicit role lookup record for application administrators.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "maxLength": 128
+        },
+        "role": {
+          "type": "string",
+          "enum": ["admin"],
+          "maxLength": 16
+        }
+      },
+      "required": ["uid", "role"]
+    }
+  },
+  "firestore": {
+    "/publicReports/{reportId}": {
+      "schema": { "$ref": "#/entities/PublicReport" },
+      "description": "Persistent public hazard and street-lighting reports with privacy sanitization and category-based expiration."
+    },
+    "/publicReports/{reportId}/confirmations/{userId}": {
+      "schema": { "$ref": "#/entities/ReportConfirmation" },
+      "description": "Unique per-user confirmation markers ensuring one confirmation per user per report."
+    },
+    "/admins/{uid}": {
+      "schema": { "$ref": "#/entities/AdminRecord" },
+      "description": "Trusted administrator registry for moderation overrides."
+    }
+  }
+}

@@ -1,0 +1,6 @@
+{
+  "name": "LuminaRoute",
+  "description": "Multi-criteria urban navigation with night safety routing, scenic corridors, government transit, offline regional maps, and real-time community street reports.",
+  "requestFramePermissions": ["geolocation"],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

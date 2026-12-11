@@ -1,0 +1,108 @@
+{
+  "reports": [
+    {
+      "id": "rep-sf-2",
+      "regionId": "sf-downtown",
+      "category": "potholes",
+      "subtype": "Blocked Lane / Major Roadwork",
+      "severity": "hazard",
+      "title": "Deep utility trench & pothole on Folsom bike lane",
+      "description": "Steel plate edge and construction barriers narrowing eastbound bike lane near 5th St.",
+      "lat": 37.7815,
+      "lng": -122.405,
+      "streetName": "Folsom St Calm Corridor",
+      "reportedBy": "Alex R.",
+      "createdAt": "2026-11-18T02:15:00.000Z",
+      "expiresAt": "2026-12-18T02:15:00.000Z",
+      "confirmations": 9,
+      "verificationStatus": "verified",
+      "resolved": false,
+      "resolvedAt": null,
+      "confirmedTokens": []
+    },
+    {
+      "id": "rep-nyc-2",
+      "regionId": "nyc-midtown",
+      "category": "potholes",
+      "subtype": "Minor Pothole / Uneven Curb",
+      "severity": "caution",
+      "title": "Pavement subsidence on 8th Ave bus approach",
+      "description": "Two potholes right of the bike lane near W 38th St.",
+      "lat": 40.754,
+      "lng": -73.9916,
+      "streetName": "8th Ave Bikeway",
+      "reportedBy": "Alex R.",
+      "createdAt": "2026-11-18T01:20:00.000Z",
+      "expiresAt": "2026-12-18T01:20:00.000Z",
+      "confirmations": 11,
+      "verificationStatus": "verified",
+      "resolved": false,
+      "resolvedAt": null,
+      "confirmedTokens": []
+    }
+  ],
+  "profiles": [
+    {
+      "id": "prof-maya",
+      "name": "Maya Lin",
+      "handle": "@mayalin",
+      "avatarUrl": "/src/assets/images/avatar_commuter_maya_1795006166419.jpg",
+      "bio": "Evening transit commuter prioritizing brightly lit pedestrian corridors and Muni rapid lines.",
+      "defaultMode": "walk",
+      "preferredCriteria": "night_safety",
+      "nightSafetyAuto": true,
+      "savedRoutes": [
+        {
+          "id": "sr-maya-1",
+          "name": "Evening Walk to Ferry Building",
+          "regionId": "sf-downtown",
+          "originNodeId": "sf-civic",
+          "destinationNodeId": "sf-ferry",
+          "originLabel": "Civic Center Plaza",
+          "destinationLabel": "Ferry Building Marketplace",
+          "transportMode": "walk",
+          "criteria": "night_safety",
+          "createdAt": "2026-11-15T18:20:00Z"
+        },
+        {
+          "id": "sr-maya-2",
+          "name": "Bryant Park to Grand Central",
+          "regionId": "nyc-midtown",
+          "originNodeId": "nyc-bryant",
+          "destinationNodeId": "nyc-grand-central",
+          "originLabel": "Bryant Park & NYPL",
+          "destinationLabel": "Grand Central Terminal",
+          "transportMode": "bus",
+          "criteria": "fastest",
+          "createdAt": "2026-11-12T09:10:00Z"
+        }
+      ],
+      "updatedAt": "2026-11-18T04:00:00Z"
+    },
+    {
+      "id": "prof-alex",
+      "name": "Alex Rivera",
+      "handle": "@arivera_rides",
+      "avatarUrl": "/src/assets/images/avatar_cyclist_alex_1795006168578.jpg",
+      "bio": "Daily bike commuter tracking smooth bike lanes, waterfront scenic paths, and pothole repairs.",
+      "defaultMode": "bike",
+      "preferredCriteria": "scenic",
+      "nightSafetyAuto": false,
+      "savedRoutes": [
+        {
+          "id": "sr-alex-1",
+          "name": "Waterfront Scenic Ride",
+          "regionId": "sf-downtown",
+          "originNodeId": "sf-hayes",
+          "destinationNodeId": "sf-rincon",
+          "originLabel": "Hayes Valley Green",
+          "destinationLabel": "Rincon Park & Waterfront",
+          "transportMode": "bike",
+          "criteria": "scenic",
+          "createdAt": "2026-11-14T16:40:00Z"
+        }
+      ],
+      "updatedAt": "2026-11-18T04:00:00Z"
+    }
+  ]
+}
